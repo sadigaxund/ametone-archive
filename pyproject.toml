@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ametone-archive"
+version = "1.0.0"
+description = "Internet Archive for Ametone: search and import openly licensed and public-domain recordings from archive.org (an Ametone source plugin)"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+# No dependencies: archive.org's search and metadata APIs are plain JSON over HTTPS, and need no key.
+dependencies = []
+
+[project.entry-points."ametone.sources"]
+archive = "ametone_archive:Source"
+
+[project.urls]
+Ametone = "https://github.com/sadigaxund/Ametone"
+
+[tool.setuptools]
+packages = ["ametone_archive"]
