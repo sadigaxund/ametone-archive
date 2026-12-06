@@ -1,6 +1,6 @@
 """Internet Archive source for Ametone (source plugin API 1; interface in Ametone's backend/ametone/sources.py).
 
-Search finds audio items on archive.org that carry an open licence (Creative Commons or public domain) and lists
+Search finds music on archive.org (its music collections only, no audiobooks or radio) that carries an open licence (Creative Commons or public domain) and lists
 their tracks; a link to an item's page or to one of its files imports that track. archive.org's APIs are free and
 need no key. Only openly licensed items are offered: anyone can upload to archive.org, and an item without a licence
 is not known to be free to use.
@@ -19,6 +19,10 @@ HOSTS = ("archive.org", "www.archive.org")
 AUDIO = {"VBR MP3", "MP3", "Flac", "FLAC", "24bit Flac", "Ogg Vorbis", "Apple Lossless Audio", "WAVE", "AIFF"}
 LOSSLESS = {"Flac", "FLAC", "24bit Flac", "Apple Lossless Audio", "WAVE", "AIFF"}
 OPEN = "(licenseurl:*creativecommons.org* OR licenseurl:*publicdomain*)"
+# Music only: archive.org's "audio" also holds audiobooks (LibriVox), radio shows, lectures and sermons, which crowded
+# out the music (owner, 2026-12-06). These collections are music: the music section (78s and the like), netlabels,
+# Jamendo's albums and the Live Music Archive's openly licensed concerts.
+MUSIC = "collection:(audio_music OR netlabels OR 78rpm OR jamendo-albums OR etree OR georgeblood)"
 
 
 class NotOpen(ValueError):
@@ -182,7 +186,7 @@ class Source:
         return path
 
     def search(self, query: str, limit: int = 30) -> list:
-        q = f"({query}) AND mediatype:audio AND {OPEN}"
+        q = f"({query}) AND mediatype:audio AND {OPEN} AND {MUSIC}"
         params = urllib.parse.urlencode({"q": q, "fl[]": "identifier", "rows": 8, "output": "json", "sort[]": "downloads desc"})
         docs = _get(f"https://archive.org/advancedsearch.php?{params}")["response"]["docs"]
         want = _words(query)
