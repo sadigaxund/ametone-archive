@@ -14,7 +14,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Optional
 
-UA = "Ametone-archive/1.0 (+https://github.com/sadigaxund/Ametone)"
+UA = "Ametone-archive/1.2.1 (+https://github.com/sadigaxund/Ametone)"
 HOSTS = ("archive.org", "www.archive.org")
 AUDIO = {"VBR MP3", "MP3", "Flac", "FLAC", "24bit Flac", "Ogg Vorbis", "Apple Lossless Audio", "WAVE", "AIFF"}
 LOSSLESS = {"Flac", "FLAC", "24bit Flac", "Apple Lossless Audio", "WAVE", "AIFF"}
@@ -23,6 +23,16 @@ OPEN = "(licenseurl:*creativecommons.org* OR licenseurl:*publicdomain*)"
 # out the music (owner, 2026-12-06). These collections are music: the music section (78s and the like), netlabels,
 # Jamendo's albums and the Live Music Archive's openly licensed concerts.
 MUSIC = "collection:(audio_music OR netlabels OR 78rpm OR jamendo-albums OR etree OR georgeblood)"
+
+
+EXTS = {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".wav", ".aif", ".aiff"}
+MAX_BYTES = 4 << 30
+
+
+def _escape(query: str) -> str:
+    """The words typed, as words: the search's own syntax characters are escaped, so a query cannot reach past its
+    brackets into the music and licence filters."""
+    return re.sub(r'([+\-&|!(){}\[\]^"~*?:\\/])', r"\\\1", query).strip() or "*"
 
 
 class NotOpen(ValueError):
@@ -58,8 +68,15 @@ def _meta(identifier: str) -> dict:
 
 
 def _is_open(m: dict) -> bool:
-    lic = str(m.get("licenseurl") or "").lower()
-    return "creativecommons.org" in lic or "publicdomain" in lic
+    """A Creative Commons licence or public-domain mark: the licence address must be on creativecommons.org itself
+    (a substring test let any address that merely mentioned it pass)."""
+    try:
+        u = urllib.parse.urlparse(str(_first(m.get("licenseurl")) or "").strip())
+    except ValueError:
+        return False
+    host = (u.hostname or "").lower()
+    return u.scheme in ("http", "https") and host in ("creativecommons.org", "www.creativecommons.org") and \
+        u.path.startswith(("/licenses/", "/publicdomain/"))
 
 
 def _first(v):
@@ -111,7 +128,9 @@ def _pick(identifier: str, name: Optional[str]) -> tuple:
         raise NotOpen("This archive.org item has no open licence (Creative Commons or public domain), so Ametone does not import it.")
     tracks = _tracks(d)
     if name:
-        hit = next((f for f in tracks if f["name"] == name), None) or next((f for f in d.get("files", []) if f["name"] == name), None)
+        # A track, or another audio file of the item (a derived copy); never a file of another kind.
+        hit = next((f for f in tracks if f["name"] == name), None) or \
+            next((f for f in d.get("files", []) if f["name"] == name and f.get("format") in AUDIO), None)
         if not hit:
             raise ValueError("That file is not in this archive.org item.")
     elif len(tracks) == 1:
@@ -169,7 +188,9 @@ class Source:
     def fetch(self, url: str, dest_dir: str, item_id: str, progress: Callable[[float], None]) -> str:
         identifier, name = _parse(url)
         _, f = _pick(identifier, name)
-        ext = os.path.splitext(f["name"])[1].lower() or ".mp3"
+        ext = os.path.splitext(f["name"])[1].lower()
+        if ext not in EXTS:  # the name comes from the item's uploader: only a known audio extension is used
+            ext = ".mp3"
         path = os.path.join(dest_dir, item_id + ext)
         src = f"https://archive.org/download/{urllib.parse.quote(identifier)}/{urllib.parse.quote(f['name'])}"
         req = urllib.request.Request(src, headers={"User-Agent": UA})
@@ -179,6 +200,10 @@ class Source:
             while chunk := r.read(256 * 1024):
                 out.write(chunk)
                 got += len(chunk)
+                if got > MAX_BYTES:
+                    out.close()
+                    os.remove(path + ".part")
+                    raise ValueError("This archive.org file is larger than 4 GB.")
                 if total:
                     progress(min(99.0, got * 100 / total))
         os.replace(path + ".part", path)
@@ -194,7 +219,7 @@ class Source:
         return data if 0 < len(data) <= 20 * 1024 * 1024 else None
 
     def search(self, query: str, limit: int = 30) -> list:
-        q = f"({query}) AND mediatype:audio AND {OPEN} AND {MUSIC}"
+        q = f"({_escape(query)}) AND mediatype:audio AND {OPEN} AND {MUSIC}"
         params = urllib.parse.urlencode({"q": q, "fl[]": "identifier", "rows": 8, "output": "json", "sort[]": "downloads desc"})
         docs = _get(f"https://archive.org/advancedsearch.php?{params}")["response"]["docs"]
         want = _words(query)
