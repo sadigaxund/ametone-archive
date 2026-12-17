@@ -83,6 +83,11 @@ def _first(v):
     return v[0] if isinstance(v, list) and v else v
 
 
+def _all(v) -> list:
+    """Every creator archive.org names (one text, or a list of them)."""
+    return [str(x).strip() for x in (v if isinstance(v, list) else [v]) if x and str(x).strip()]
+
+
 def _tracks(d: dict) -> list:
     """The item's tracks: its original audio files (a lossless original wins over a lossy one of the same name)."""
     out = {}
@@ -150,6 +155,8 @@ def _describe(identifier: str, m: dict, f: dict) -> dict:
         "url": _track_url(identifier, f["name"]),
         "title": f.get("title") or os.path.splitext(f["name"])[0],
         "author": f.get("creator") or f.get("artist") or _first(m.get("creator")) or "",
+        "artists": _all(f.get("creator") or f.get("artist") or m.get("creator")),
+        "track": int(re.sub(r"\D.*", "", str(f.get("track") or "")) or 0) or None,
         "duration": _seconds(f.get("length")),
         "thumbnail": f"https://archive.org/services/img/{urllib.parse.quote(identifier)}",
         "album": f.get("album") or _first(m.get("title")) or "",
@@ -183,7 +190,8 @@ class Source:
         d = _describe(identifier, m, f)
         return {"title": d["title"], "author": d["author"], "duration": d["duration"], "thumbnail": d["thumbnail"],
                 "upload_date": f"{d['year']}0101" if d["year"] else None, "view_count": None,
-                "artist_ref": None, "artist": d["author"], "album": d["album"]}
+                "artist_ref": None, "artist": d["author"], "album": d["album"], "artists": d["artists"],
+                "track": d["track"]}
 
     def fetch(self, url: str, dest_dir: str, item_id: str, progress: Callable[[float], None]) -> str:
         identifier, name = _parse(url)
