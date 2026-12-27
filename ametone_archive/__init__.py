@@ -20,7 +20,7 @@ AUDIO = {"VBR MP3", "MP3", "Flac", "FLAC", "24bit Flac", "Ogg Vorbis", "Apple Lo
 LOSSLESS = {"Flac", "FLAC", "24bit Flac", "Apple Lossless Audio", "WAVE", "AIFF"}
 OPEN = "(licenseurl:*creativecommons.org* OR licenseurl:*publicdomain*)"
 # Music only: archive.org's "audio" also holds audiobooks (LibriVox), radio shows, lectures and sermons, which crowded
-# out the music (owner, 2026-12-06). These collections are music: the music section (78s and the like), netlabels,
+# out the music. These collections are music: the music section (78s and the like), netlabels,
 # Jamendo's albums and the Live Music Archive's openly licensed concerts.
 MUSIC = "collection:(audio_music OR netlabels OR 78rpm OR jamendo-albums OR etree OR georgeblood)"
 
@@ -174,6 +174,7 @@ class Source:
     name = "Internet Archive"
     hint = "archive.org link or search terms"
     home = "https://archive.org/details/audio"
+    music_only = True  # search() takes music_only=False: Ametone shows its Music Only tick
 
     def item_id(self, url: str) -> Optional[str]:
         got = _parse(url)
@@ -243,8 +244,9 @@ class Source:
             data = r.read(20 * 1024 * 1024 + 1)
         return data if 0 < len(data) <= 20 * 1024 * 1024 else None
 
-    def search(self, query: str, limit: int = 30) -> list:
-        q = f"({_escape(query)}) AND mediatype:audio AND {OPEN} AND {MUSIC}"
+    def search(self, query: str, limit: int = 30, music_only: bool = True) -> list:
+        """`music_only` False: all of archive.org's openly licensed audio, audiobooks, radio and lectures too."""
+        q = f"({_escape(query)}) AND mediatype:audio AND {OPEN}" + (f" AND {MUSIC}" if music_only else "")
         params = urllib.parse.urlencode({"q": q, "fl[]": "identifier", "rows": 8, "output": "json", "sort[]": "downloads desc"})
         docs = _get(f"https://archive.org/advancedsearch.php?{params}")["response"]["docs"]
         want = _words(query)
