@@ -14,7 +14,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Optional
 
-UA = "Ametone-archive/1.3.0 (+https://github.com/sadigaxund/Ametone)"
+UA = "Ametone-archive/1.5.0 (+https://github.com/sadigaxund/Ametone)"
 HOSTS = ("archive.org", "www.archive.org")
 AUDIO = {"VBR MP3", "MP3", "Flac", "FLAC", "24bit Flac", "Ogg Vorbis", "Apple Lossless Audio", "WAVE", "AIFF"}
 LOSSLESS = {"Flac", "FLAC", "24bit Flac", "Apple Lossless Audio", "WAVE", "AIFF"}
@@ -173,6 +173,7 @@ class Source:
     id = "archive"
     name = "Internet Archive"
     hint = "archive.org link or search terms"
+    home = "https://archive.org/details/audio"
 
     def item_id(self, url: str) -> Optional[str]:
         got = _parse(url)
