@@ -16,7 +16,7 @@ dependencies = []
 archive = "ametone_archive:Source"
 
 [project.urls]
-Ametone = "https://github.com/sadigaxund/Ametone"
+Ametone = "https://github.com/ametone-app/Ametone"
 
 [tool.setuptools]
 packages = ["ametone_archive"]

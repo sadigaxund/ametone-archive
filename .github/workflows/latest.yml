@@ -1,4 +1,4 @@
-# Moves the `latest` branch to each published release, so `https://github.com/sadigaxund/ametone-archive/archive/refs/heads/latest.zip` is the newest one.
+# Moves the `latest` branch to each published release, so `https://github.com/ametone-app/ametone-archive/archive/refs/heads/latest.zip` is the newest one.
 # Pre-releases do not move it. A release older than `latest` fails, because the branch only moves forward.
 name: latest
 
